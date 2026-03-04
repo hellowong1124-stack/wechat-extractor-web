@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>微信公众号文章提取器</title>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #07c160;
+            --primary-dark: #05964a;
+            --primary-light: #e6f7ed;
+            --text-primary: #1a1a1a;
+            --text-secondary: #666666;
+            --text-tertiary: #999999;
+            --border-color: #e5e5e5;
+            --bg-color: #f5f5f5;
+            --card-bg: #ffffff;
+            --shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+            --shadow-hover: 0 4px 20px rgba(0, 0, 0, 0.12);
+            --radius: 12px;
+            --radius-sm: 8px;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-color);
+            color: var(--text-primary);
+            min-height: 100vh;
+            line-height: 1.6;
+        }
+
+        /* 头部 */
+        .header {
+            background: linear-gradient(135deg, var(--primary-color) 0%, #06ad56 100%);
+            padding: 40px 20px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 60%);
+            animation: shimmer 3s infinite linear;
+        }
+
+        @keyframes shimmer {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .header-content {
+            position: relative;
+            z-index: 1;
+        }
+
+        .header h1 {
+            color: white;
+            font-size: 2.2rem;
+            font-weight: 700;
+            margin-bottom: 10px;
+            letter-spacing: -0.5px;
+        }
+
+        .header p {
+            color: rgba(255,255,255,0.85);
+            font-size: 1rem;
+        }
+
+        .header-icon {
+            font-size: 3rem;
+            margin-bottom: 15px;
+        }
+
+        /* 主容器 */
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 30px 20px;
+        }
+
+        /* 搜索卡片 */
+        .search-card {
+            background: var(--card-bg);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            padding: 30px;
+            margin-bottom: 30px;
+        }
+
+        .search-box {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .search-input {
+            flex: 1;
+            min-width: 280px;
+            padding: 16px 20px;
+            border: 2px solid var(--border-color);
+            border-radius: var(--radius-sm);
+            font-size: 1rem;
+            transition: all 0.3s ease;
+            outline: none;
+        }
+
+        .search-input:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 4px rgba(12, 193, 96, 0.1);
+        }
+
+        .search-input::placeholder {
+            color: var(--text-tertiary);
+        }
+
+        .search-btn {
+            padding: 16px 32px;
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: var(--radius-sm);
+            font-size: 1rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .search-btn:hover {
+            background: var(--primary-dark);
+            transform: translateY(-2px);
+            box-shadow: var(--shadow);
+        }
+
+        .search-btn:disabled {
+            background: var(--text-tertiary);
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .search-btn .spinner {
+            width: 18px;
+            height: 18px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            display: none;
+        }
+
+        .search-btn.loading .spinner {
+            display: block;
+        }
+
+        .search-btn.loading .btn-text {
+            display: none;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* 结果区域 */
+        .results {
+            display: none;
+            gap: 24px;
+        }
+
+        .results.show {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            animation: fadeIn 0.4s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* 卡片样式 */
+        .card {
+            background: var(--card-bg);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            overflow: hidden;
+        }
+
+        .card-header {
+            padding: 20px 24px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .card-header h3 {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .card-header .icon {
+            width: 36px;
+            height: 36px;
+            background: var(--primary-light);
+            border-radius: var(--radius-sm);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+        }
+
+        .card-body {
+            padding: 24px;
+        }
+
+        /* 文章信息 */
+        .article-meta {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+
+        .article-cover {
+            width: 100%;
+            max-width: 200px;
+            border-radius: var(--radius-sm);
+            overflow: hidden;
+            box-shadow: var(--shadow);
+        }
+
+        .article-cover img {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .article-info {
+            flex: 1;
+            min-width: 200px;
+        }
+
+        .article-title {
+            font-size: 1.3rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 12px;
+            line-height: 1.4;
+        }
+
+        .article-desc {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            margin-bottom: 16px;
+            line-height: 1.6;
+        }
+
+        .meta-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .meta-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 6px 12px;
+            background: var(--bg-color);
+            border-radius: 20px;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+
+        .meta-tag.primary {
+            background: var(--primary-light);
+            color: var(--primary-color);
+        }
+
+        /* 公众号信息 */
+        .account-info {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 16px;
+            background: var(--bg-color);
+            border-radius: var(--radius-sm);
+            margin-bottom: 16px;
+        }
+
+        .account-avatar {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            overflow: hidden;
+            box-shadow: var(--shadow);
+            flex-shrink: 0;
+        }
+
+        .account-avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .account-details h4 {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .account-details p {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+
+        .account-meta {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+
+        .account-meta-item {
+            padding: 12px;
+            background: var(--bg-color);
+            border-radius: var(--radius-sm);
+        }
+
+        .account-meta-item label {
+            display: block;
+            font-size: 0.75rem;
+            color: var(--text-tertiary);
+            margin-bottom: 4px;
+        }
+
+        .account-meta-item span {
+            font-size: 0.9rem;
+            color: var(--text-primary);
+            font-weight: 500;
+        }
+
+        /* 文章内容 */
+        .content-card {
+            grid-column: 1 / -1;
+        }
+
+        .content-card .card-body {
+            max-height: 600px;
+            overflow-y: auto;
+        }
+
+        .article-content {
+            font-size: 1rem;
+            line-height: 1.8;
+            color: var(--text-primary);
+        }
+
+        .article-content img {
+            max-width: 100%;
+            height: auto;
+            border-radius: var(--radius-sm);
+            margin: 16px 0;
+        }
+
+        .article-content p {
+            margin-bottom: 16px;
+        }
+
+        /* 操作按钮 */
+        .action-buttons {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .action-btn {
+            padding: 10px 20px;
+            border: 2px solid var(--border-color);
+            background: white;
+            border-radius: var(--radius-sm);
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .action-btn:hover {
+            border-color: var(--primary-color);
+            color: var(--primary-color);
+            background: var(--primary-light);
+        }
+
+        .action-btn.primary {
+            background: var(--primary-color);
+            border-color: var(--primary-color);
+            color: white;
+        }
+
+        .action-btn.primary:hover {
+            background: var(--primary-dark);
+        }
+
+        /* 错误提示 */
+        .error-toast {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-100px);
+            background: #ff4d4f;
+            color: white;
+            padding: 16px 24px;
+            border-radius: var(--radius-sm);
+            box-shadow: var(--shadow);
+            z-index: 1000;
+            transition: transform 0.3s ease;
+        }
+
+        .error-toast.show {
+            transform: translateX(-50%) translateY(0);
+        }
+
+        /* 空状态 */
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--text-tertiary);
+        }
+
+        .empty-state .icon {
+            font-size: 4rem;
+            margin-bottom: 20px;
+            opacity: 0.5;
+        }
+
+        .empty-state h3 {
+            font-size: 1.2rem;
+            margin-bottom: 10px;
+            color: var(--text-secondary);
+        }
+
+        /* 响应式 */
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 1.6rem;
+            }
+
+            .results.show {
+                grid-template-columns: 1fr;
+            }
+
+            .search-box {
+                flex-direction: column;
+            }
+
+            .search-btn {
+                width: 100%;
+                justify-content: center;
+            }
+
+            .article-meta {
+                flex-direction: column;
+            }
+
+            .article-cover {
+                max-width: 100%;
+            }
+        }
+
+        /* 加载骨架屏 */
+        .skeleton {
+            background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+            background-size: 200% 100%;
+            animation: skeleton-loading 1.5s infinite;
+            border-radius: var(--radius-sm);
+        }
+
+        @keyframes skeleton-loading {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+
+        .skeleton-title {
+            height: 28px;
+            width: 80%;
+            margin-bottom: 16px;
+        }
+
+        .skeleton-text {
+            height: 16px;
+            width: 100%;
+            margin-bottom: 8px;
+        }
+
+        .skeleton-text:last-child {
+            width: 60%;
+        }
+
+        /* 历史记录 */
+        .history-card {
+            grid-column: 1 / -1;
+        }
+
+        .history-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .history-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px;
+            background: var(--bg-color);
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .history-item:hover {
+            background: var(--primary-light);
+        }
+
+        .history-item .time {
+            font-size: 0.75rem;
+            color: var(--text-tertiary);
+            white-space: nowrap;
+        }
+
+        .history-item .title {
+            flex: 1;
+            font-size: 0.9rem;
+            color: var(--text-primary);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* 统计信息 */
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .stat-item {
+            text-align: center;
+            padding: 20px;
+            background: var(--bg-color);
+            border-radius: var(--radius-sm);
+        }
+
+        .stat-item .value {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: var(--primary-color);
+        }
+
+        .stat-item .label {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            margin-top: 4px;
+        }
+
+        @media (max-width: 768px) {
+            .stats {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 头部 -->
+    <header class="header">
+        <div class="header-content">
+            <div class="header-icon">📱</div>
+            <h1>微信公众号文章提取器</h1>
+            <p>一键提取微信公众号文章的全部内容</p>
+        </div>
+    </header>
+
+    <!-- 主容器 -->
+    <div class="container">
+        <!-- 搜索卡片 -->
+        <div class="search-card">
+            <div class="search-box">
+                <input type="text" class="search-input" id="urlInput" placeholder="请粘贴微信公众号文章链接，如：https://mp.weixin.qq.com/s/..." />
+                <button class="search-btn" id="extractBtn">
+                    <span class="btn-text">🔍 提取文章</span>
+                    <span class="spinner"></span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 结果区域 -->
+        <div class="results" id="results">
+            <!-- 统计卡片 -->
+            <div class="card" style="grid-column: 1 / -1;">
+                <div class="card-header">
+                    <div class="icon">📊</div>
+                    <h3>提取结果概览</h3>
+                </div>
+                <div class="card-body">
+                    <div class="stats" id="stats">
+                        <div class="stat-item">
+                            <div class="value" id="statTitle">-</div>
+                            <div class="label">文章标题</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="value" id="statAuthor">-</div>
+                            <div class="label">作者</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="value" id="statAccount">-</div>
+                            <div class="label">公众号</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="value" id="statTime">-</div>
+                            <div class="label">发布时间</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 文章信息 -->
+            <div class="card">
+                <div class="card-header">
+                    <div class="icon">📄</div>
+                    <h3>文章信息</h3>
+                </div>
+                <div class="card-body">
+                    <div class="article-meta">
+                        <div class="article-cover" id="articleCover">
+                            <img src="" alt="封面图" style="display: none;" />
+                        </div>
+                        <div class="article-info">
+                            <h2 class="article-title" id="articleTitle">-</h2>
+                            <p class="article-desc" id="articleDesc">-</p>
+                            <div class="meta-tags">
+                                <span class="meta-tag primary" id="articleType">图文</span>
+                                <span class="meta-tag" id="articleCopyright">原创</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 公众号信息 -->
+            <div class="card">
+                <div class="card-header">
+                    <div class="icon">👤</div>
+                    <h3>公众号信息</h3>
+                </div>
+                <div class="card-body">
+                    <div class="account-info">
+                        <div class="account-avatar">
+                            <img src="" alt="公众号头像" id="accountAvatar" />
+                        </div>
+                        <div class="account-details">
+                            <h4 id="accountName">-</h4>
+                            <p id="accountAlias">微信号: -</p>
+                        </div>
+                    </div>
+                    <div class="account-meta">
+                        <div class="account-meta-item">
+                            <label>功能介绍</label>
+                            <span id="accountDesc">-</span>
+                        </div>
+                        <div class="account-meta-item">
+                            <label>文章类型</label>
+                            <span id="accountType">-</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 文章内容 -->
+            <div class="card content-card">
+                <div class="card-header">
+                    <div class="icon">📝</div>
+                    <h3>文章内容</h3>
+                    <div class="action-buttons" style="margin-top: 0; padding-top: 0; border-top: none; margin-left: auto;">
+                        <button class="action-btn primary" onclick="copyContent()">
+                            📋 复制文本
+                        </button>
+                        <button class="action-btn" onclick="downloadMarkdown()">
+                            ⬇️ 下载 Markdown
+                        </button>
+                        <button class="action-btn" onclick="openOriginal()">
+                            🔗 查看原文
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="article-content" id="articleContent">
+                        <div class="empty-state">
+                            <div class="icon">📭</div>
+                            <h3>暂无内容</h3>
+                            <p>请输入微信公众号文章链接进行提取</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 空状态 -->
+        <div class="card" id="emptyState">
+            <div class="empty-state">
+                <div class="icon">🔗</div>
+                <h3>开始提取文章</h3>
+                <p>在上方输入框粘贴微信公众号文章链接，点击"提取文章"按钮即可获取完整内容</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 错误提示 -->
+    <div class="error-toast" id="errorToast"></div>
+
+    <script>
+        let currentData = null;
+
+        // 提取按钮点击事件
+        document.getElementById('extractBtn').addEventListener('click', extractArticle);
+        document.getElementById('urlInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                extractArticle();
+            }
+        });
+
+        async function extractArticle() {
+            const url = document.getElementById('urlInput').value.trim();
+            const btn = document.getElementById('extractBtn');
+
+            if (!url) {
+                showError('请输入微信公众号文章链接');
+                return;
+            }
+
+            if (!url.includes('mp.weixin.qq.com') && !url.includes('weixin.sogou.com')) {
+                showError('请输入有效的微信公众号文章链接');
+                return;
+            }
+
+            // 显示加载状态
+            btn.classList.add('loading');
+            btn.disabled = true;
+
+            try {
+                const response = await fetch('/api/extract', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ url })
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    currentData = result.data;
+                    displayResult(result.data);
+                } else {
+                    showError(result.message || '提取失败，请检查链接是否有效');
+                }
+            } catch (error) {
+                showError('网络错误，请稍后重试');
+                console.error(error);
+            } finally {
+                btn.classList.remove('loading');
+                btn.disabled = false;
+            }
+        }
+
+        function displayResult(data) {
+            // 隐藏空状态，显示结果
+            document.getElementById('emptyState').style.display = 'none';
+            document.getElementById('results').classList.add('show');
+
+            // 更新统计信息
+            document.getElementById('statTitle').textContent = data.msg_title ? '✓' : '✗';
+            document.getElementById('statAuthor').textContent = data.msg_author || data.account_name || '-';
+            document.getElementById('statAccount').textContent = data.account_name || '-';
+            document.getElementById('statTime').textContent = data.msg_publish_time_str ?
+                data.msg_publish_time_str.split(' ')[0] : '-';
+
+            // 更新文章信息
+            document.getElementById('articleTitle').textContent = data.msg_title || '-';
+            document.getElementById('articleDesc').textContent = data.msg_desc || '无摘要';
+            document.getElementById('articleType').textContent = getTypeText(data.msg_type);
+
+            // 封面图
+            const coverImg = document.querySelector('#articleCover img');
+            if (data.msg_cover) {
+                coverImg.src = data.msg_cover;
+                coverImg.style.display = 'block';
+            } else {
+                coverImg.style.display = 'none';
+            }
+
+            // 原创标识
+            document.getElementById('articleCopyright').textContent = data.msg_has_copyright ? '✅ 原创' : '🔄 转载';
+            document.getElementById('articleCopyright').className = data.msg_has_copyright ? 'meta-tag primary' : 'meta-tag';
+
+            // 公众号信息
+            document.getElementById('accountName').textContent = data.account_name || '-';
+            document.getElementById('accountAlias').textContent = '微信号: ' + (data.account_alias || '-');
+            document.getElementById('accountDesc').textContent = data.account_description || '无';
+            document.getElementById('accountType').textContent = getTypeText(data.msg_type);
+
+            // 公众号头像
+            const avatarImg = document.getElementById('accountAvatar');
+            if (data.account_avatar) {
+                avatarImg.src = data.account_avatar;
+            } else {
+                avatarImg.src = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect fill="%2307c160" width="100" height="100"/><text x="50" y="60" text-anchor="middle" fill="white" font-size="40">公众号</text></svg>';
+            }
+
+            // 文章内容
+            document.getElementById('articleContent').innerHTML = data.msg_content || '无内容';
+        }
+
+        function getTypeText(type) {
+            const types = {
+                'post': '图文',
+                'video': '视频',
+                'image': '图片集',
+                'voice': '语音',
+                'text': '纯文字',
+                'repost': '转载'
+            };
+            return types[type] || '图文';
+        }
+
+        function showError(message) {
+            const toast = document.getElementById('errorToast');
+            toast.textContent = message;
+            toast.classList.add('show');
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+
+        // 复制文本内容
+        function copyContent() {
+            if (!currentData || !currentData.msg_content) {
+                showError('没有可复制的内容');
+                return;
+            }
+
+            // 创建临时元素来提取纯文本
+            const temp = document.createElement('div');
+            temp.innerHTML = currentData.msg_content;
+            const text = temp.textContent || temp.innerText;
+
+            navigator.clipboard.writeText(text).then(() => {
+                showError('内容已复制到剪贴板');
+            }).catch(() => {
+                showError('复制失败，请手动复制');
+            });
+        }
+
+        // 下载 Markdown
+        function downloadMarkdown() {
+            if (!currentData) {
+                showError('没有可下载的内容');
+                return;
+            }
+
+            const { data } = currentData;
+            const markdown = `# ${data.msg_title}
+
+> 作者: ${data.msg_author || '未知'}
+> 公众号: ${data.account_name}
+> 发布时间: ${data.msg_publish_time_str}
+
+${data.msg_content}
+
+---
+原文链接: [${data.msg_link}](${data.msg_link})
+`;
+
+            const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${data.msg_title || 'article'}.md`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        // 打开原文链接
+        function openOriginal() {
+            if (!currentData || !currentData.msg_link) {
+                showError('没有原文链接');
+                return;
+            }
+            window.open(currentData.msg_link, '_blank');
+        }
+    </script>
+</body>
+</html>

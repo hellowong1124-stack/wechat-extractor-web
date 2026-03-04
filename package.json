@@ -1,0 +1,19 @@
+{
+  "name": "wechat-article-extractor-web",
+  "version": "1.0.0",
+  "description": "微信公众号文章提取器 Web 应用",
+  "main": "api/extract.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "build": "echo 'No build step required'"
+  },
+  "dependencies": {
+    "cheerio": "^1.0.0-rc.12",
+    "dayjs": "^1.11.10",
+    "express": "^4.18.2",
+    "lodash.unescape": "^4.0.1",
+    "qs": "^6.11.2",
+    "request-promise": "^4.2.6"
+  }
+}
